@@ -88,11 +88,32 @@ class AdaptiveEngine {
         operationType = op
         digitMode = mode
         Log.i(TAG, "Operation: $op | DigitMode: $digitMode")
+        clearSessionState()
+        currentPhase = if (digitMode == 1 || digitMode == 2) Phase.LEARNING else Phase.ASSESSMENT
+        resetStudent()
+        initZPD()
+    }
+
+    /**
+     * Wipes every piece of per-session state (bandit, CUSUM detectors, mastery,
+     * pending boundary / mastery flags, last-question data, ZPD ancestry).
+     * Called when a session finishes so nothing can leak into the next one.
+     */
+    fun resetSession() {
+        Log.i(TAG, "--- RESETTING SESSION ---")
+        clearSessionState()
+        currentPhase = Phase.ASSESSMENT
+        resetStudent()
+        kcAncestors.clear()
+    }
+
+    private fun clearSessionState() {
         bandit.clearAll()
         cusumDetectors.clear()
         recentPairs.clear()
         remedialKCs.clear()
         ts = 0
+        currentKC = 1
         detectionQuestionNo = 0
         practiceQuestionNo = 0
         focusKC = null
@@ -100,11 +121,15 @@ class AdaptiveEngine {
         consecutiveWrong = 0
         pendingConfirmKC = null
         terminalHandled = false
-        currentPhase = if (digitMode == 1 || digitMode == 2) Phase.LEARNING else Phase.ASSESSMENT
         assessmentResponseString = ""
         assessmentProvedAllMastered = false
-        resetStudent()
-        initZPD()
+        newlyFoundBoundary = null
+        newlyAllMastered = false
+        lastMasteryEvent = null
+        lastZpdUpdate = null
+        correctAnswer = 0
+        lastNum1 = 0; lastNum2 = 0
+        lastQuestionText = ""
     }
 
     private fun activeKCIds(): List<Int> {
