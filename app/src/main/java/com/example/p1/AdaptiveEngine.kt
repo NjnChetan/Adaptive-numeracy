@@ -73,7 +73,7 @@ class AdaptiveEngine {
 
     // ── Recent-question tracking (no-repeat window) ───────────────────────────
     // Only KCs with tiny problem spaces need this.
-    private val noRepeatKCs   = setOf(1, 2, 10, 18, 19)
+    private val noRepeatKCs   = setOf(1, 2, 10, 18, 19, 20)
     private val recentWindow  = 5
     private val recentPairs   = mutableMapOf<Int, ArrayDeque<Pair<Int, Int>>>()
 
@@ -146,21 +146,21 @@ class AdaptiveEngine {
             1    -> when {
                 isSub -> listOf(10, 11)
                 isMul -> listOf(18, 19)                      // T5, T10
-                isDiv -> listOf(29, 30, 31)                  // 2D1, 3D1, 2D1R
+                isDiv -> listOf(29, 31)                      // 2D1, 2D1R
                 else  -> listOf(1, 2)
             }
             // Level 2: no 3-digit KCs for +/- (3S = 14 excluded)
             2    -> when {
                 isSub -> listOf(10, 11, 12, 13, 15)
-                isMul -> listOf(20, 21, 22, 23, 24)          // 2M1, 2M1C, 3M1, 3M1C, 3M1C2
-                isDiv -> listOf(32, 33, 34)                  // 3D1R, 3D1Z, 4D1R
+                isMul -> listOf(18, 19, 20, 21, 22, 23, 24)  // T5, T10, 2M1, 2M1C, 3M1, 3M1C, 3M1C2
+                isDiv -> listOf(29, 31, 30, 32, 33)          // 2D1, 2D1R, 3D1, 3D1R, 3D1Z
                 else  -> (1..6).toList()
             }
             3    -> when {
-                // 2M2, 2M2C, 3M2, 3M2C  (+ remedial KCs found by the assessment)
-                isMul -> (remedialKCs + listOf(25, 26, 27, 28)).sorted()
-                // 3D2, 3D2R, 4D2R       (+ remedial KCs found by the assessment)
-                isDiv -> (remedialKCs + listOf(35, 36, 37)).sorted()
+                // T5, T10, 2M1, 2M1C, 3M1, 3M1C, 3M1C2, 2M2, 2M2C, 3M2, 3M2C
+                isMul -> (remedialKCs + (18..28).toList()).distinct().sorted()
+                // 2D1, 2D1R, 3D1, 3D1R, 3D1Z, 3D2, 3D2R, 4D2R, 4D1R
+                isDiv -> (remedialKCs + listOf(29, 31, 30, 32, 33, 35, 36, 37, 34)).distinct().sorted()
                 else  -> base
             }
             else -> base
@@ -590,7 +590,7 @@ class AdaptiveEngine {
     private val MIN_GAP_3D = 100   // 3-digit − 3-digit (KC 14, 16, 17)
 
     /**
-     * Wrapper: for tiny-problem-space KCs (1, 2, 10, 18, 19) avoids repeating any
+     * Wrapper: for small-problem-space KCs (1, 2, 10, 18, 19, 20) avoids repeating any
      * of the last [recentWindow] questions. Addition/multiplication treat a∘b and b∘a as same.
      */
     private fun generateNumbersForKC(kcId: Int): Pair<Int, Int> {
@@ -706,8 +706,12 @@ class AdaptiveEngine {
             return Pair(a, b)
         }
 
-        // 3-digit minuend, subtrahend with 1, 2 or 3 digits
-        fun threeDigitMinuend(): Pair<Int, Int> = Pair(nDigit(3), nDigit((1..3).random()))
+        // 3-digit minuend; subtrahend mostly 3-digit (50%) or 2-digit (40%), rarely 1-digit (10%)
+        fun threeDigitMinuend(): Pair<Int, Int> {
+            val r = (1..10).random()
+            val d = if (r <= 1) 1 else if (r <= 5) 2 else 3
+            return Pair(nDigit(3), if (d == 1) (2..9).random() else nDigit(d))
+        }
 
         // If subtrahend is 3-digit, operands must not be very close
         fun notTooClose3(a: Int, b: Int): Boolean = b < 100 || a - b >= MIN_GAP_3D
@@ -720,11 +724,11 @@ class AdaptiveEngine {
             5  -> safePair({ Pair(nDigit(2), nDigit(2)) }) { a, b -> !hasCarry(a, b) }
             6  -> safePair({ Pair(nDigit(2), nDigit(2)) }) { a, b -> carryCount(a, b) == 2 }
             7  -> safePair({ Pair(nDigit(3), nDigit(3)) }) { a, b -> !hasCarry(a, b) }
-            8  -> safePair({ Pair(nDigit(3), nDigit(2)) }) { a, b -> carryCount(a, b) == 1 }
-            9  -> safePair({ Pair(nDigit(3), nDigit(3)) }) { a, b -> carryCount(a, b) >= 2 }
-            10 -> safePair({ Pair((2..9).random(), (1..9).random()) }) { a, b -> b < a }
-            11 -> safePair({ Pair(nDigit(2), (1..9).random()) }) { a, b -> !hasBorrow(a, b) }
-            12 -> safePair({ Pair(nDigit(2), (1..9).random()) }) { a, b -> hasBorrow(a, b) && a - b >= 1 }
+            8  -> safePair({ Pair(nDigit(3), nDigit((2..3).random())) }) { a, b -> carryCount(a, b) == 1 }
+            9  -> safePair({ Pair(nDigit(3), nDigit((2..3).random())) }) { a, b -> carryCount(a, b) >= 2 }
+            10 -> safePair({ Pair((3..9).random(), (2..9).random()) }) { a, b -> b < a }
+            11 -> safePair({ Pair(nDigit(2), (2..9).random()) }) { a, b -> !hasBorrow(a, b) }
+            12 -> safePair({ Pair(nDigit(2), (2..9).random()) }) { a, b -> hasBorrow(a, b) && a - b >= 1 }
             13 -> safePair({ Pair(nDigit(2), nDigit(2)) }) { a, b ->
                 !hasBorrow(a, b) && a > b && a - b >= MIN_GAP_2D
             }

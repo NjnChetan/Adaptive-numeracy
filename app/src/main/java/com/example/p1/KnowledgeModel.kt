@@ -62,13 +62,13 @@ object KnowledgeRepository {
             guessProbability = 0.05, slipProbability   = 0.100),
 
         8 to KnowledgeComponent(
-            id = 8, name = "3AC: 3-digit + 2-digit, single carry",
+            id = 8, name = "3AC: 3-digit + 2/3-digit, single carry",
             prerequisites    = listOf(4, 7),
             lowTransition    = 0.01, highTransition    = 0.15,
             guessProbability = 0.05, slipProbability   = 0.100),
 
         9 to KnowledgeComponent(
-            id = 9, name = "3AC2: 3-digit + 3-digit, double carry",
+            id = 9, name = "3AC2: 3-digit + 2/3-digit, double carry",
             prerequisites    = listOf(8),
             lowTransition    = 0.01, highTransition    = 0.10,
             guessProbability = 0.02, slipProbability   = 0.150),
@@ -128,13 +128,13 @@ object KnowledgeRepository {
         // MULTIPLICATION GRAPH (11 nodes, IDs 18–28)
         // ════════════════════════════════════════════════════════════════════
         18 to KnowledgeComponent(
-            id = 18, name = "T5: Multiplication tables up to 5",
+            id = 18, name = "T5: Multiplication tables - up to 5",
             prerequisites    = emptyList(),
             lowTransition    = 0.30, highTransition    = 0.30,
             guessProbability = 0.20, slipProbability   = 0.050),
 
         19 to KnowledgeComponent(
-            id = 19, name = "T10: Multiplication tables 5 to 10",
+            id = 19, name = "T10: Multiplication tables - 5 to 10",
             prerequisites    = listOf(18),
             lowTransition    = 0.01, highTransition    = 0.30,
             guessProbability = 0.20, slipProbability   = 0.050),
