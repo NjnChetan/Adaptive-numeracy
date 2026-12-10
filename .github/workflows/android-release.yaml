@@ -1,6 +1,7 @@
 name: Android Release
 
 # Builds, tests and publishes a GitHub Release with the APK attached.
+#  - Push to main/master → auto release v1, v2, v3 ... (next number after the highest vN tag).
 #  - Push a tag like v1.0.0 or v1.0.0-beta.1  → release for that tag.
 #  - Tags containing "-" (beta, rc, alpha) are marked as pre-release.
 #  - Or run it by hand from the Actions tab and type a tag name.
@@ -8,12 +9,13 @@ name: Android Release
 
 on:
   push:
+    branches: [ main, master ]
     tags: [ 'v*' ]
   workflow_dispatch:
     inputs:
       tag:
         description: 'Tag to release (e.g. v1.0.0-beta.2). Created on the selected branch if it does not exist.'
-        required: true
+        required: false
 
 permissions:
   contents: write
@@ -25,10 +27,23 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
-    env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decide tag
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            T="${GITHUB_REF_NAME}"
+          elif [[ -n "${{ github.event.inputs.tag }}" ]]; then
+            T="${{ github.event.inputs.tag }}"
+          else
+            LAST=$(git tag -l 'v[0-9]*' | sed -n 's/^v\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+            T="v$(( ${LAST:-0} + 1 ))"
+          fi
+          echo "TAG=$T" >> "$GITHUB_ENV"
+          echo "Releasing $T"
 
       - uses: actions/setup-java@v4
         with:
