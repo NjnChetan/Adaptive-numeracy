@@ -66,7 +66,7 @@ class Level3RemedialTest {
         val e = AdaptiveEngine().apply { startSession("×", 3) }
         runAssessment(e, (18..24).toSet())
         assertEquals(25, firstPracticeKC(e))
-        assertEquals(listOf("2M2", "2M2C", "3M2", "3M2C"), e.activeConceptsNames)
+        assertEquals(listOf("T5", "T10", "2M1", "2M1C", "3M1", "3M1C", "3M1C2", "2M2", "2M2C", "3M2", "3M2C"), e.activeConceptsNames)
     }
 
     @Test
@@ -88,11 +88,15 @@ class Level3RemedialTest {
     }
 
     @Test
-    fun remedial_isClearedOnNewSession() {
+    fun newSession_resetsMasteryAndRestartsAssessment() {
         val e = AdaptiveEngine().apply { startSession("×", 3) }
-        runAssessment(e, emptySet())
+        runAssessment(e, (18..22).toSet())
+        assertTrue(e.masteredConceptNames.isNotEmpty())
+        assertEquals(23, firstPracticeKC(e))
         e.startSession("×", 3)
-        assertEquals(listOf("2M2", "2M2C", "3M2", "3M2C"), e.activeConceptsNames)
+        assertTrue(e.masteredConceptNames.isEmpty())
+        assertEquals(AdaptiveEngine.Phase.ASSESSMENT, e.currentPhase)
+        assertEquals(listOf("T5", "T10", "2M1", "2M1C", "3M1", "3M1C", "3M1C2", "2M2", "2M2C", "3M2", "3M2C"), e.activeConceptsNames)
     }
 
     @Test

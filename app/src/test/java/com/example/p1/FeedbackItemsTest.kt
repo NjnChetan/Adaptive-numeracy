@@ -149,8 +149,8 @@ class FeedbackItemsTest {
     @Test
     fun M1_multiplicationLevels() {
         assertEquals(listOf("T5", "T10"), levelNames("×", 1))
-        assertEquals(listOf("2M1", "2M1C", "3M1", "3M1C", "3M1C2"), levelNames("×", 2))
-        assertEquals(listOf("2M2", "2M2C", "3M2", "3M2C"), levelNames("×", 3))
+        assertEquals(listOf("T5", "T10", "2M1", "2M1C", "3M1", "3M1C", "3M1C2"), levelNames("×", 2))
+        assertEquals(listOf("T5", "T10", "2M1", "2M1C", "3M1", "3M1C", "3M1C2", "2M2", "2M2C", "3M2", "3M2C"), levelNames("×", 3))
     }
 
     /** M-2: no ×1 in T5, T10, 2M1, 3M1. */
