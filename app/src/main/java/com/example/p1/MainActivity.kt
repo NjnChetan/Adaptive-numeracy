@@ -15,6 +15,10 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.TextViewCompat
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -174,6 +178,97 @@ class MainActivity : AppCompatActivity() {
 
         val opButtons     = listOf(btnAdd, btnSub, btnMul, btnDiv)
         val answerButtons = listOf(option1, option2, option3, option4)
+        // Fit only the question card's text; leave all panel dimensions and rotation unchanged.
+        // Each explicit line must fit, so arithmetic digits and words cannot wrap in the middle.
+        data class CardFit(val maxSp: Int, val slightlySmaller: Boolean)
+        var cardFit: CardFit? = null
+        var hasShownQuestion = false
+
+        fun fitCardText() {
+            val fit = cardFit ?: return
+            val text = questionText.text.toString()
+            if (text.isEmpty()) return
+            val width = questionText.width - questionText.totalPaddingLeft - questionText.totalPaddingRight
+            val height = questionText.height - questionText.totalPaddingTop - questionText.totalPaddingBottom
+            if (width <= 0 || height <= 0) return
+
+            val lines = text.split('\n')
+            val paint = TextPaint(questionText.paint)
+            fun fits(px: Int): Boolean {
+                paint.textSize = px.toFloat()
+                if (lines.any { Layout.getDesiredWidth(it, paint) > width }) return false
+                val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+                    .setIncludePad(questionText.includeFontPadding)
+                    .setLineSpacing(questionText.lineSpacingExtra, questionText.lineSpacingMultiplier)
+                    .setBreakStrategy(questionText.breakStrategy)
+                    .setHyphenationFrequency(questionText.hyphenationFrequency)
+                    .build()
+                return layout.lineCount == lines.size && layout.height <= height
+            }
+
+            // Binary search in pixels; measure the actual font (including Marathi).
+            var low = 1
+            var high = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, fit.maxSp.toFloat(), resources.displayMetrics
+            ).toInt().coerceAtLeast(1)
+            var best = 1
+            while (low <= high) {
+                val mid = low + (high - low) / 2
+                if (fits(mid)) {
+                    best = mid
+                    low = mid + 1
+                } else {
+                    high = mid - 1
+                }
+            }
+            val size = if (fit.slightlySmaller) best * 0.9f else best.toFloat()
+            if (kotlin.math.abs(questionText.textSize - size) >= 0.5f) {
+                questionText.setTextSize(TypedValue.COMPLEX_UNIT_PX, size.coerceAtLeast(1f))
+            }
+        }
+
+        fun setFittedCardText(text: String, maxSp: Int = 160, slightlySmaller: Boolean = false) {
+            cardFit = CardFit(maxSp, slightlySmaller)
+            TextViewCompat.setAutoSizeTextTypeWithDefaults(questionText, TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE)
+            questionText.maxLines = text.count { it == '\n' } + 1
+            questionText.text = text
+            fitCardText()
+        }
+
+        // Refit after the card is measured, including rotation and changes to answer-row visibility.
+        questionText.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                fitCardText()
+            }
+        }
+
+        // Other existing messages keep the original unrestricted text behaviour.
+        fun setOriginalCardMessage(text: String) {
+            cardFit = null
+            questionText.maxLines = Int.MAX_VALUE
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                questionText, if (hasShownQuestion) 24 else 16,
+                if (hasShownQuestion) 160 else 64, 1, TypedValue.COMPLEX_UNIT_SP
+            )
+            questionText.text = text
+        }
+
+        fun answerFontSp(digits: Int): Int = when {
+            digits >= 5 -> 13
+            digits == 4 -> 15
+            digits >= 2 -> 17
+            else -> 19
+        }
+
+        fun fitAnswerButton(button: MaterialButton, maxSp: Int) {
+            // Keep the existing button layout, fitting its single-line number within it.
+            button.maxLines = 1
+            button.setHorizontallyScrolling(false)
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                button, 4, maxSp.coerceAtLeast(5), 1, TypedValue.COMPLEX_UNIT_SP
+            )
+        }
+
         val colorOn  = Color.parseColor("#2B3A8C")
         val colorOff = Color.parseColor("#8A99CC")
         val digitButtons = listOf(btn1Digit, btn2Digit, btn3Digit)
@@ -249,6 +344,13 @@ class MainActivity : AppCompatActivity() {
                 else -> s
             }
             return toMarathi(translated)
+        }
+
+        fun renderMathQuestion(question: String) {
+            val singleDigitProblem = Regex("""\d+""").findAll(question)
+                .map { it.value.length }.toList().let { it.size == 2 && it.all { length -> length == 1 } }
+            hasShownQuestion = true
+            setFittedCardText(loc(formatQuestion(question)), slightlySmaller = singleDigitProblem)
         }
 
         fun updateStaticTexts() {
@@ -407,7 +509,8 @@ class MainActivity : AppCompatActivity() {
             cardBorder?.background = normalBorder
             questionText.setTextColor(Color.parseColor("#2B3A8C"))
             questionText.tag = null
-            questionText.text = loc("🎉 All concepts mastered!")
+            val words = loc("🎉 All concepts mastered!").split(' ')
+            setFittedCardText(words.dropLast(1).joinToString(" ") + "\n" + words.last(), maxSp = 56)
 
             panelScope().launch(Dispatchers.Main) {
                 kotlinx.coroutines.delay(2000)
@@ -424,7 +527,7 @@ class MainActivity : AppCompatActivity() {
             cardBorder?.background = normalBorder
             questionText.setTextColor(Color.parseColor("#2E7D32"))
             questionText.tag = null
-            questionText.text = loc("Super! You have learned it all!")
+            setOriginalCardMessage(loc("Super! You have learned it all!"))
 
             panelScope().launch(Dispatchers.Main) {
                 kotlinx.coroutines.delay(3000)
@@ -465,7 +568,7 @@ class MainActivity : AppCompatActivity() {
                         cardBorder?.background = normalBorder
                         questionText.setTextColor(Color.parseColor("#2B3A8C"))
                         questionText.tag = null
-                        questionText.text = loc("\n\nPractice Starts")
+                        setFittedCardText(loc("\n\nPractice Starts").trim().replaceFirst(" ", "\n"), maxSp = 56)
                     }
                     kotlinx.coroutines.delay(5000)
                     withContext(Dispatchers.Main) {
@@ -483,7 +586,7 @@ class MainActivity : AppCompatActivity() {
                         cardBorder?.background = normalBorder
                         questionText.setTextColor(Color.parseColor("#2B3A8C"))
                         questionText.tag = null
-                        questionText.text = loc("\n\nLet's test what you know!")
+                        setOriginalCardMessage(loc("\n\nLet's test what you know!"))
                     }
                     kotlinx.coroutines.delay(4000)
                     withContext(Dispatchers.Main) {
@@ -515,13 +618,10 @@ class MainActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     cardBorder?.background = normalBorder
                     questionText.setTextColor(Color.parseColor("#1A1A2E"))
-                    questionText.setAutoSizeTextTypeUniformWithConfiguration(
-                        24, 160, 1, TypedValue.COMPLEX_UNIT_SP
-                    )
                     questionText.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                     rawQuestion = question
                     questionText.tag = "q"
-                    questionText.text = loc(formatQuestion(question))
+                    renderMathQuestion(question)
                     scoreText?.text = loc("Q: ${total + 1}")
 
                     conceptsContainer?.removeAllViews()
@@ -628,13 +728,7 @@ class MainActivity : AppCompatActivity() {
                         val label = loc(answers[i].toString())
                         btn.text = label
                         val digits = answers[i].toString().length
-                        val sp = when {
-                            digits >= 5 -> 13f
-                            digits == 4 -> 15f
-                            digits == 3 -> 17f
-                            else        -> 19f
-                        }
-                        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+                        fitAnswerButton(btn, answerFontSp(digits))
                         btn.isEnabled = true
                         btn.setOnClickListener {
                             answerButtons.forEach { it.isEnabled = false }
@@ -696,7 +790,8 @@ class MainActivity : AppCompatActivity() {
                                     } else {
                                         cardBorder?.background = wrongBorder
                                         questionText.tag = null
-                                        questionText.text = loc(engine.correctAnswer.toString())
+                                        val result = engine.correctAnswer.toString()
+                                        setFittedCardText(loc(result), slightlySmaller = result.length == 2)
                                         questionText.setTextColor(Color.parseColor("#C62828"))
                                     }
                                 }
@@ -815,7 +910,12 @@ class MainActivity : AppCompatActivity() {
         fun applyScaledText(visW: Int, visH: Int) {
             if (visW <= 0 || visH <= 0) return
             scoreText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, ssp(0.07f, visW, visH))
-            answerButtons.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, ssp(0.07f, visW, visH)) }
+            answerButtons.forEach { button ->
+                val digits = button.text.length
+                if (digits > 0) {
+                    fitAnswerButton(button, minOf(answerFontSp(digits), ssp(0.07f, visW, visH).toInt()))
+                }
+            }
         }
 
         var rotationStep = 0
@@ -835,7 +935,7 @@ class MainActivity : AppCompatActivity() {
             panelContent.animate().rotation(cumulativeDeg).scaleX(1f).scaleY(1f).setDuration(350).start()
             panelContent.post {
                 if (questionText.tag == "q" && rawQuestion.isNotEmpty()) {
-                    questionText.text = loc(formatQuestion(rawQuestion))
+                    renderMathQuestion(rawQuestion)
                 }
             }
         }

@@ -706,12 +706,25 @@ class AdaptiveEngine {
             return Pair(a, b)
         }
 
-        // 3-digit minuend; subtrahend mostly 3-digit (50%) or 2-digit (40%), rarely 1-digit (10%)
-        fun threeDigitMinuend(): Pair<Int, Int> {
-            val r = (1..10).random()
-            val d = if (r <= 1) 1 else if (r <= 5) 2 else 3
-            return Pair(nDigit(3), if (d == 1) (2..9).random() else nDigit(d))
+        // Column (0 = ones, 1 = tens, 2 = hundreds) of the first carry in a × b
+        fun mulCarryColumn(a: Int, b: Int): Int {
+            var x = a; var col = 0
+            while (x > 0) {
+                if ((x % 10) * b >= 10) return col
+                x /= 10; col++
+            }
+            return -1
         }
+
+        // Digit count of the second operand: 3 with p3, 2 with p2, else 1
+        fun pickDigits(p3: Double, p2: Double): Int {
+            val r = Math.random()
+            return if (r < p3) 3 else if (r < p3 + p2) 2 else 1
+        }
+
+        // 3-digit minuend with a d-digit subtrahend
+        fun threeDigitMinuend(d: Int): Pair<Int, Int> =
+            Pair(nDigit(3), if (d == 1) (2..9).random() else nDigit(d))
 
         // If subtrahend is 3-digit, operands must not be very close
         fun notTooClose3(a: Int, b: Int): Boolean = b < 100 || a - b >= MIN_GAP_3D
@@ -724,31 +737,44 @@ class AdaptiveEngine {
             5  -> safePair({ Pair(nDigit(2), nDigit(2)) }) { a, b -> !hasCarry(a, b) }
             6  -> safePair({ Pair(nDigit(2), nDigit(2)) }) { a, b -> carryCount(a, b) == 2 }
             7  -> safePair({ Pair(nDigit(3), nDigit(3)) }) { a, b -> !hasCarry(a, b) }
-            8  -> safePair({ Pair(nDigit(3), nDigit((2..3).random())) }) { a, b -> carryCount(a, b) == 1 }
-            9  -> safePair({ Pair(nDigit(3), nDigit((2..3).random())) }) { a, b -> carryCount(a, b) >= 2 }
+            // Digit count is fixed before rejection sampling so the ratio is preserved
+            8  -> {
+                val d = pickDigits(0.7, 0.3)
+                safePair({ Pair(nDigit(3), nDigit(d)) }) { a, b -> carryCount(a, b) == 1 }
+            }
+            9  -> {
+                val d = pickDigits(0.7, 0.3)
+                safePair({ Pair(nDigit(3), nDigit(d)) }) { a, b -> carryCount(a, b) >= 2 }
+            }
             10 -> safePair({ Pair((3..9).random(), (2..9).random()) }) { a, b -> b < a }
             11 -> safePair({ Pair(nDigit(2), (2..9).random()) }) { a, b -> !hasBorrow(a, b) }
             12 -> safePair({ Pair(nDigit(2), (2..9).random()) }) { a, b -> hasBorrow(a, b) && a - b >= 1 }
             13 -> safePair({ Pair(nDigit(2), nDigit(2)) }) { a, b ->
                 !hasBorrow(a, b) && a > b && a - b >= MIN_GAP_2D
             }
-            14 -> safePair({ threeDigitMinuend() }) { a, b ->
-                !hasBorrow(a, b) && a > b && notTooClose3(a, b)
+            14 -> {
+                val d = pickDigits(0.6, 0.3)
+                safePair({ threeDigitMinuend(d) }) { a, b ->
+                    !hasBorrow(a, b) && a > b && notTooClose3(a, b)
+                }
             }
             15 -> safePair({ Pair(nDigit(2), nDigit(2)) }) { a, b -> hasBorrow(a, b) && a > b }
-            16 -> safePair({ threeDigitMinuend() }) { a, b ->
-                borrowCount(a, b) == 1 && a > b && notTooClose3(a, b)
+            16 -> {
+                val d = pickDigits(0.6, 0.3)
+                safePair({ threeDigitMinuend(d) }) { a, b ->
+                    borrowCount(a, b) == 1 && a > b && notTooClose3(a, b)
+                }
             }
-            17 -> safePair({ threeDigitMinuend() }) { a, b ->
-                borrowCount(a, b) >= 2 && a > b && notTooClose3(a, b)
+            17 -> {
+                val d = pickDigits(0.6, 0.3)
+                safePair({ threeDigitMinuend(d) }) { a, b ->
+                    borrowCount(a, b) >= 2 && a > b && notTooClose3(a, b)
+                }
             }
 
             // ── MULTIPLICATION ───────────────────────────────────────────────
-            // T5: one factor 2..5, other 2..9 (no ×1)
-            18 -> {
-                val a = (2..5).random(); val b = (2..9).random()
-                if ((0..1).random() == 0) Pair(a, b) else Pair(b, a)
-            }
+            // T5: a × b with a in 2..5, b in 2..9 (no ×1)
+            18 -> Pair((2..5).random(), (2..9).random())
             // T10: both factors 6..9 (excludes 5×6 etc. which belong to T5)
             19 -> Pair((6..9).random(), (6..9).random())
             // 2M1: 2-digit × (2..4), every digit product < 10, no zero digits
@@ -765,9 +791,13 @@ class AdaptiveEngine {
                 val b = (2..3).random()
                 Pair(randDigits(3, 9 / b), b)
             }
-            // 3M1C: exactly one carry
-            23 -> safePair({ Pair(nDigit(3), (2..9).random()) }) { a, b ->
-                a % 10 != 0 && mulCarryCount(a, b) == 1
+            // 3M1C: exactly one carry — ones 45%, tens 45%, hundreds 10%
+            23 -> {
+                val r = (1..100).random()
+                val col = if (r <= 45) 0 else if (r <= 90) 1 else 2
+                safePair({ Pair(nDigit(3), (2..9).random()) }) { a, b ->
+                    a % 10 != 0 && mulCarryCount(a, b) == 1 && mulCarryColumn(a, b) == col
+                }
             }
             // 3M1C2: two or more carries
             24 -> safePair({ Pair(nDigit(3), (2..9).random()) }) { a, b ->
