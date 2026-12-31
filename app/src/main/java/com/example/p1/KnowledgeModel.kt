@@ -108,7 +108,7 @@ object KnowledgeRepository {
 
         15 to KnowledgeComponent(
             id = 15, name = "2S2B: 2-digit − 2-digit, with borrow",
-            prerequisites    = listOf(12),
+            prerequisites    = listOf(12, 13),
             lowTransition    = 0.01, highTransition    = 0.20,
             guessProbability = 0.10, slipProbability   = 0.075),
 

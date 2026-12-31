@@ -67,33 +67,35 @@ object BoundaryDetector {
         }
     }
 
+    /**
+     * Subtraction (IDs 10–17). Ported from knowledge_boundary_subtraction.py.
+     * boundary = ready-to-learn KCs (unsolved, all prerequisites solved).
+     */
     fun getSubtractionState(response: String): BoundaryState {
         return when (response) {
-            ""      -> BoundaryState.Ask(12)
-            "1"     -> BoundaryState.Ask(14)
-            "11"    -> BoundaryState.Ask(16)
-            "111"   -> BoundaryState.Ask(17)
-            "1111"  -> BoundaryState.Terminal(setOf(10,11,12,13,14,15,16,17), emptySet(), setOf(17))
-            "1110"  -> BoundaryState.Terminal(setOf(10,11,12,13,15,14,16), setOf(17), setOf(16))
-            "110"   -> BoundaryState.Ask(15)
-            "1101"  -> BoundaryState.Terminal(setOf(10,11,12,13,15,14), setOf(16,17), setOf(15,14))
-            "1100"  -> BoundaryState.Terminal(setOf(10,11,12,13,14), setOf(15,16,17), setOf(12,14))
-            "10"    -> BoundaryState.Ask(13)
-            "101"   -> BoundaryState.Ask(15)
-            "1011"  -> BoundaryState.Terminal(setOf(10,11,12,13,15), setOf(14,16,17), setOf(13,15))
-            "1010"  -> BoundaryState.Terminal(setOf(10,11,12,13), setOf(15,14,16,17), setOf(12,13))
-            "100"   -> BoundaryState.Ask(15)
-            "1001"  -> BoundaryState.Terminal(setOf(10,11,12,15), setOf(13,14,16,17), setOf(11,15))
-            "1000"  -> BoundaryState.Terminal(setOf(10,11,12), setOf(13,15,14,16,17), setOf(11,12))
-            "0"     -> BoundaryState.Ask(11)
-            "01"    -> BoundaryState.Ask(13)
-            "011"   -> BoundaryState.Ask(14)
-            "0111"  -> BoundaryState.Terminal(setOf(10,11,13,14), setOf(12,15,16,17), setOf(11,14))
-            "0110"  -> BoundaryState.Terminal(setOf(10,11,13), setOf(12,15,14,16,17), setOf(11,13))
-            "010"   -> BoundaryState.Terminal(setOf(10,11), setOf(12,13,15,14,16,17), setOf(11))
-            "00"    -> BoundaryState.Ask(10)
-            "001"   -> BoundaryState.Terminal(setOf(10), setOf(11,12,13,15,14,16,17), setOf(10))
-            "000"   -> BoundaryState.Terminal(emptySet(), setOf(10,11,12,13,15,14,16,17), setOf(10))
+            ""      -> BoundaryState.Ask(12)   // 2S1B
+            "1"     -> BoundaryState.Ask(15)   // 2S2B
+            "11"    -> BoundaryState.Ask(16)   // 3SB
+            "111"   -> BoundaryState.Ask(17)   // 3SB2
+            "1111"  -> BoundaryState.Terminal(setOf(10,11,12,13,14,15,16,17), emptySet(), emptySet())
+            "1110"  -> BoundaryState.Terminal(setOf(10,11,12,13,14,15,16), setOf(17), setOf(17))
+            "110"   -> BoundaryState.Ask(14)   // 3S
+            "1101"  -> BoundaryState.Terminal(setOf(10,11,12,13,14,15), setOf(16,17), setOf(16))
+            "1100"  -> BoundaryState.Terminal(setOf(10,11,12,13,15), setOf(14,16,17), setOf(14))
+            "10"    -> BoundaryState.Ask(13)   // 2S2
+            "101"   -> BoundaryState.Ask(14)   // 3S
+            "1011"  -> BoundaryState.Terminal(setOf(10,11,12,13,14), setOf(15,16,17), setOf(15))
+            "1010"  -> BoundaryState.Terminal(setOf(10,11,12,13), setOf(14,15,16,17), setOf(14,15))
+            "100"   -> BoundaryState.Terminal(setOf(10,11,12), setOf(13,14,15,16,17), setOf(13))
+            "0"     -> BoundaryState.Ask(11)   // 2S1
+            "01"    -> BoundaryState.Ask(13)   // 2S2
+            "011"   -> BoundaryState.Ask(14)   // 3S
+            "0111"  -> BoundaryState.Terminal(setOf(10,11,13,14), setOf(12,15,16,17), setOf(12))
+            "0110"  -> BoundaryState.Terminal(setOf(10,11,13), setOf(12,14,15,16,17), setOf(12,14))
+            "010"   -> BoundaryState.Terminal(setOf(10,11), setOf(12,13,14,15,16,17), setOf(12,13))
+            "00"    -> BoundaryState.Ask(10)   // 1S
+            "001"   -> BoundaryState.Terminal(setOf(10), setOf(11,12,13,14,15,16,17), setOf(11))
+            "000"   -> BoundaryState.Terminal(emptySet(), setOf(10,11,12,13,14,15,16,17), setOf(10))
             else -> throw IllegalArgumentException("Unknown response string: $response")
         }
     }
